@@ -38,6 +38,8 @@ cat <<EOF > "$CONTENTS_DIR/Info.plist"
     <string>Window Snake</string>
     <key>CFBundlePackageType</key>
     <string>APPL</string>
+    <key>CFBundleExecutable</key>
+    <string>WindowSnake</string>
     <key>CFBundleShortVersionString</key>
     <string>1.1.1</string>
     <key>CFBundleVersion</key>
