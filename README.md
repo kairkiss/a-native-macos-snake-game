@@ -20,12 +20,32 @@
 
 ### 系统要求
 - macOS 14.0 或更高版本。
-- 需要在“系统设置 -> 隐私与安全性 -> 辅助功能”中授予权限以启用全局控制。
+- 需要在“系统设置 -> 隐私与安全性 -> 辅助功能”中授予权限以启用全局键盘控制。
 
-### 如何从源码运行
+### 🔑 小白权限指南
+为了让蛇蛇在其它窗口处于前台时，也能全局响应您的方向键控制，请参考以下设置：
+
+#### 1. 如果是从 `WindowSnake.app` 启动（推荐）：
+1. 打开应用，在设置页面点击**「立即申请并打开隐私设置」**，系统会弹出授权提醒，并自动为您打开「系统设置 -> 隐私与安全性 -> 辅助功能」页面。
+2. 在列表中找到 **Window Snake** 并将开关打开。
+3. 返回应用大厅，点击**「手动重新检查权限」**，指示灯变为绿色即可开始全局游戏。
+4. **常见问题**：
+   * 如果列表里没有 Window Snake，可以点击授权按钮触发系统弹窗，或手动将 `WindowSnake.app` 拖入系统辅助功能列表中。
+   * 若授权后仍然显示为未开启，可再次点击大厅的“重新检查”或尝试退出 App 后重新打开。
+
+#### 2. 如果是从源码 `swift run` 启动：
+* macOS 的辅助功能授权是绑定到启动可执行文件的父进程上的。
+* 您需要前往「系统设置 -> 隐私与安全性 -> 辅助功能」，给 **终端 (Terminal.app)** 或您所使用的开发工具（如 VS Code、Xcode）授予辅助功能权限。
+
+#### 3. 极速免授权本地玩耍：
+* 如果您不想开启任何全局系统权限，完全没有问题！
+* **只需保持大厅窗口在前台激活状态**，同样可以使用键盘方向键正常游戏（此时状态指示灯为橙色，表示仅本地聚焦控制）。
+
+### 如何从源码运行与打包 (.app)
 1. 克隆仓库：`git clone https://github.com/kairkiss/a-native-macos-snake-game.git`
-2. 进入目录：`cd a-native-macos-snake-game`
-3. 编译运行：`swift run -c release`
+2. 进入目录：`cd a-native-macos-snake-game/WindowSnake`
+3. 运行项目：`swift run -c release`
+4. 自动化打包 app：`./scripts/build_app.sh` (生成的 `WindowSnake.app` 和 `.zip` 包将位于 `dist/` 目录下)
 
 ---
 
@@ -47,10 +67,27 @@ A pure native macOS desktop Snake game built with Swift and AppKit. It utilizes 
 - macOS 14.0 or higher.
 - Requires granting permissions in "System Settings -> Privacy & Security -> Accessibility" to enable global control.
 
-### How to Run from Source
+### 🔑 Accessibility Guide
+To allow the snake to respond to arrow keys globally when other windows are in focus, please follow these steps:
+
+#### 1. Running from `WindowSnake.app` (Recommended):
+1. Open the App, go to Settings, and click **"立即申请并打开隐私设置"** (Request Permission). The system will prompt you and open System Settings.
+2. Toggle the switch for **Window Snake** on in the Accessibility list.
+3. Return to the lobby and click **"手动重新检查权限"** (Manual Recheck) to refresh status.
+4. **Troubleshooting**: If it doesn't appear in the list, drag `WindowSnake.app` into the Accessibility panel. If status doesn't refresh, restart the App.
+
+#### 2. Running via `swift run`:
+* macOS binds accessibility permissions to the parent process.
+* You need to grant Accessibility permission to **Terminal.app** (or VS Code / Xcode).
+
+#### 3. No-Permission Local Mode:
+* Keep the Window Snake lobby focused to play directly without global permissions (indicated by the orange status dot).
+
+### How to Run and Package from Source
 1. Clone the repository: `git clone https://github.com/kairkiss/a-native-macos-snake-game.git`
-2. Enter the directory: `cd a-native-macos-snake-game`
-3. Build and run: `swift run -c release`
+2. Enter the directory: `cd a-native-macos-snake-game/WindowSnake`
+3. Run project: `swift run -c release`
+4. Build App bundle: `./scripts/build_app.sh` (the output bundle will be located at `dist/WindowSnake.app`)
 
 ## License
 This project is licensed under the [MIT](LICENSE) License.

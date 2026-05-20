@@ -35,18 +35,29 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             name: NSNotification.Name("AccessibilityPermissionGranted"),
             object: nil
         )
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(accessibilityPermissionRevoked),
+            name: NSNotification.Name("AccessibilityPermissionRevoked"),
+            object: nil
+        )
     }
     
     @objc func accessibilityPermissionGranted() {
-        setupKeyMonitors()
+        refreshGlobalKeyMonitor()
+    }
+    
+    @objc func accessibilityPermissionRevoked() {
+        if let monitor = eventMonitor {
+            NSEvent.removeMonitor(monitor)
+            eventMonitor = nil
+        }
     }
     
     func applicationDidBecomeActive(_ notification: Notification) {
         // Auto-refresh accessibility status when returning from System Settings
         engine.checkAccessibilityPermission()
-        if AXIsProcessTrusted() {
-            setupKeyMonitors()
-        }
+        setupKeyMonitors()
     }
     
     @objc func toggleControlPanel() {
@@ -56,9 +67,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             controlWindow.makeKeyAndOrderFront(nil)
             NSApp.activate(ignoringOtherApps: true)
             engine.checkAccessibilityPermission()
-            if AXIsProcessTrusted() {
-                setupKeyMonitors()
-            }
+            setupKeyMonitors()
         }
     }
     
@@ -71,12 +80,18 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             }
         }
         
-        // Global monitor (captures keys when app is in the background) - requires trusted status
+        refreshGlobalKeyMonitor()
+    }
+    
+    func refreshGlobalKeyMonitor() {
+        if let monitor = eventMonitor {
+            NSEvent.removeMonitor(monitor)
+            eventMonitor = nil
+        }
+        
         guard AXIsProcessTrusted() else { return }
-        if eventMonitor == nil {
-            eventMonitor = NSEvent.addGlobalMonitorForEvents(matching: .keyDown) { [weak self] event in
-                self?.handleKeyEvent(event)
-            }
+        eventMonitor = NSEvent.addGlobalMonitorForEvents(matching: .keyDown) { [weak self] event in
+            self?.handleKeyEvent(event)
         }
     }
     

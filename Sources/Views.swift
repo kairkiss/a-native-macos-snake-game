@@ -387,6 +387,35 @@ struct LobbyPlayView: View {
                                 .foregroundColor(.secondary)
                                 .multilineTextAlignment(.center)
                                 .lineSpacing(2)
+                            
+                            HStack(spacing: 8) {
+                                Button(action: {
+                                    engine.requestAccessibilityPermission()
+                                }) {
+                                    Text("去开启权限")
+                                        .font(.system(size: 9, weight: .bold))
+                                        .foregroundColor(.white)
+                                        .padding(.vertical, 4)
+                                        .padding(.horizontal, 8)
+                                        .background(Color.orange)
+                                        .cornerRadius(4)
+                                }
+                                .buttonStyle(.plain)
+                                
+                                Button(action: {
+                                    engine.checkAccessibilityPermission()
+                                }) {
+                                    Text("重新检查")
+                                        .font(.system(size: 9, weight: .bold))
+                                        .foregroundColor(.primary)
+                                        .padding(.vertical, 4)
+                                        .padding(.horizontal, 8)
+                                        .background(Color.primary.opacity(0.1))
+                                        .cornerRadius(4)
+                                }
+                                .buttonStyle(.plain)
+                            }
+                            .padding(.top, 4)
                         }
                         .padding(.vertical, 8)
                         .padding(.horizontal, 12)
@@ -444,8 +473,7 @@ struct LobbyPlayView: View {
                         .buttonStyle(.plain)
                         
                         Button(action: {
-                            engine.state = .gameOver
-                            engine.resetGameLogic()
+                            engine.stopGame()
                         }) {
                             HStack(spacing: 6) {
                                 Image(systemName: "stop.fill")
@@ -1236,12 +1264,27 @@ struct LobbySettingsView: View {
                     Text("系统控制授权").font(.system(size: 12, weight: .bold)).foregroundColor(.secondary)
                     
                     if engine.isAccessibilityGranted {
-                        HStack(spacing: 8) {
-                            Image(systemName: "checkmark.seal.fill")
-                                .foregroundColor(.green)
-                            Text("已成功获得系统辅助功能授权，您可以全局操控游戏。")
-                                .font(.system(size: 11))
-                                .foregroundColor(.green)
+                        VStack(alignment: .leading, spacing: 8) {
+                            HStack(spacing: 8) {
+                                Image(systemName: "checkmark.seal.fill")
+                                    .foregroundColor(.green)
+                                Text("已成功获得系统辅助功能授权，您可以全局操控游戏。")
+                                    .font(.system(size: 11, weight: .bold))
+                                    .foregroundColor(.green)
+                            }
+                            
+                            Button(action: {
+                                engine.checkAccessibilityPermission()
+                            }) {
+                                Text("重新检查权限状态")
+                                    .font(.system(size: 10, weight: .bold))
+                                    .foregroundColor(.secondary)
+                                    .padding(.vertical, 4)
+                                    .padding(.horizontal, 10)
+                                    .background(Color.primary.opacity(0.05))
+                                    .cornerRadius(4)
+                            }
+                            .buttonStyle(.plain)
                         }
                     } else {
                         VStack(alignment: .leading, spacing: 8) {
@@ -1252,28 +1295,43 @@ struct LobbySettingsView: View {
                                     .font(.system(size: 11, weight: .bold))
                                     .foregroundColor(.red)
                             }
-                            Text("为了能在任意后台窗口下使用上下左右键控制桌面的蛇蛇，请点击下方按钮打开系统设置，并在列表中为「Window Snake」授予辅助功能权限。")
+                            Text("为了让蛇蛇在其他窗口前台时也能响应方向键，需要开启 macOS 辅助功能权限。若你是通过 swift run 启动，请给 Terminal 或当前运行的 WindowSnake 授权；正式版建议从 WindowSnake.app 启动。")
                                 .font(.system(size: 10))
                                 .foregroundColor(.secondary)
                                 .lineSpacing(3)
                             
-                            Text("💡 提示：如果您不想开启系统全局权限，也可以选择不授权。只需保持此大厅窗口在前台激活状态，同样可以使用方向键正常游戏。")
+                            Text("💡 提示：如果您不想开启系统全局权限，也可以选择不授权。只需保持此大厅窗口在前台激活状态，同样可以使用方向键正常游戏。若系统列表中没有本软件，可尝试重新点击下方授权按钮，或者手动拖动 App 到系统辅助功能列表中。授权后若依然提示未开启，点击「手动重新检查权限」或尝试退出 App 后重新打开。")
                                 .font(.system(size: 9.5))
                                 .foregroundColor(.orange)
                                 .lineSpacing(2)
                             
-                            Button(action: {
-                                engine.requestAccessibilityPermission()
-                            }) {
-                                Text("立即打开系统隐私设置授权")
-                                    .font(.system(size: 11, weight: .bold))
-                                    .foregroundColor(.white)
-                                    .padding(.vertical, 6)
-                                    .padding(.horizontal, 14)
-                                    .background(Color.blue)
-                                    .cornerRadius(6)
+                            HStack(spacing: 12) {
+                                Button(action: {
+                                    engine.requestAccessibilityPermission()
+                                }) {
+                                    Text("立即申请并打开隐私设置")
+                                        .font(.system(size: 11, weight: .bold))
+                                        .foregroundColor(.white)
+                                        .padding(.vertical, 6)
+                                        .padding(.horizontal, 14)
+                                        .background(Color.blue)
+                                        .cornerRadius(6)
+                                }
+                                .buttonStyle(.plain)
+                                
+                                Button(action: {
+                                    engine.checkAccessibilityPermission()
+                                }) {
+                                    Text("手动重新检查权限")
+                                        .font(.system(size: 11, weight: .bold))
+                                        .foregroundColor(.primary)
+                                        .padding(.vertical, 6)
+                                        .padding(.horizontal, 14)
+                                        .background(Color.primary.opacity(0.1))
+                                        .cornerRadius(6)
+                                }
+                                .buttonStyle(.plain)
                             }
-                            .buttonStyle(.plain)
                         }
                     }
                 }
@@ -1312,7 +1370,7 @@ struct LobbyAboutView: View {
             VStack(spacing: 4) {
                 Text("Window Snake")
                     .font(.system(size: 24, weight: .black, design: .rounded))
-                Text("v1.1.0")
+                Text("v1.1.1")
                     .font(.system(.subheadline, design: .monospaced))
                     .foregroundColor(.secondary)
             }

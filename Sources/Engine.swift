@@ -8,12 +8,17 @@ class GameEngine: ObservableObject {
     @Published var score: Int = 0
     @Published var speedInterval: TimeInterval = 0.1 {
         didSet {
+            saveSettings()
             if state == .running {
                 startTimer() // Apply new speed immediately
             }
         }
     }
-    @Published var selectedThemeIndex: Int = 1
+    @Published var selectedThemeIndex: Int = 1 {
+        didSet {
+            saveSettings()
+        }
+    }
     @Published var leaderboard: [ScoreRecord] = []
     @Published var customThemes: [UserTheme] = []
     
@@ -84,21 +89,7 @@ class GameEngine: ObservableObject {
         loadSettings()
         updateScreenInfo()
         
-        // Start permission checking timer if not already granted
-        if !isAccessibilityGranted {
-            permissionTimer = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { [weak self] _ in
-                guard let self = self else { return }
-                let trusted = AXIsProcessTrusted()
-                if trusted {
-                    DispatchQueue.main.async {
-                        self.isAccessibilityGranted = true
-                        self.permissionTimer?.invalidate()
-                        self.permissionTimer = nil
-                        NotificationCenter.default.post(name: NSNotification.Name("AccessibilityPermissionGranted"), object: nil)
-                    }
-                }
-            }
-        }
+        startPermissionPolling()
         
         // Listen for screen resolution / parameter changes
         NotificationCenter.default.addObserver(
@@ -110,7 +101,7 @@ class GameEngine: ObservableObject {
     }
     
     deinit {
-        permissionTimer?.invalidate()
+        stopPermissionPolling()
         NotificationCenter.default.removeObserver(self)
     }
     
@@ -127,21 +118,54 @@ class GameEngine: ObservableObject {
     
     func updateScreenInfo() {
         // Constrain snake to main screen for robust, predictable coordinate behavior
-        if let screen = NSScreen.main {
-            screenBounds = screen.frame
-            gridCols = Int(screenBounds.width / gridSize)
-            gridRows = Int(screenBounds.height / gridSize)
+        let screen = NSScreen.main ?? NSScreen.screens.first
+        if let actualScreen = screen {
+            screenBounds = actualScreen.frame
+        } else {
+            screenBounds = NSRect(x: 0, y: 0, width: 1920, height: 1080)
         }
+        gridCols = max(Int(screenBounds.width / gridSize), 5)
+        gridRows = max(Int(screenBounds.height / gridSize), 5)
     }
     
     // MARK: - Accessibility Permission
     func checkAccessibilityPermission() {
-        isAccessibilityGranted = AXIsProcessTrusted()
+        let currentTrusted = AXIsProcessTrusted()
+        if currentTrusted != isAccessibilityGranted {
+            DispatchQueue.main.async { [weak self] in
+                guard let self = self else { return }
+                self.isAccessibilityGranted = currentTrusted
+                if currentTrusted {
+                    NotificationCenter.default.post(name: NSNotification.Name("AccessibilityPermissionGranted"), object: nil)
+                } else {
+                    NotificationCenter.default.post(name: NSNotification.Name("AccessibilityPermissionRevoked"), object: nil)
+                }
+            }
+        }
     }
     
     func requestAccessibilityPermission() {
+        let options = [
+            kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true
+        ] as CFDictionary
+        _ = AXIsProcessTrustedWithOptions(options)
+        
+        startPermissionPolling()
+        
         let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!
         NSWorkspace.shared.open(url)
+    }
+    
+    func startPermissionPolling() {
+        guard permissionTimer == nil else { return }
+        permissionTimer = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { [weak self] _ in
+            self?.checkAccessibilityPermission()
+        }
+    }
+    
+    func stopPermissionPolling() {
+        permissionTimer?.invalidate()
+        permissionTimer = nil
     }
     
     // MARK: - Boss Key
@@ -178,21 +202,33 @@ class GameEngine: ObservableObject {
         startTimer()
     }
     
-    func resetGameLogic() {
+    func cleanupGameWindows() {
         timer?.invalidate()
+        timer = nil
         
-        // Clean up all existing segment windows
         windows.forEach { $0.close() }
         windows.removeAll()
         
-        // Clean up food window
         foodWindow?.close()
         foodWindow = nil
         
-        // Clean up obstacles
         obstacleWindows.forEach { $0.close() }
         obstacleWindows.removeAll()
+        
+        snake.removeAll()
         obstacles.removeAll()
+        
+        isHiddenByBossKey = false
+    }
+    
+    func stopGame() {
+        cleanupGameWindows()
+        state = .ready
+        score = 0
+    }
+    
+    func resetGameLogic() {
+        cleanupGameWindows()
         
         score = 0
         updateScreenInfo()
@@ -235,8 +271,15 @@ class GameEngine: ObservableObject {
         var newFood = Point(x: Int.random(in: 0..<gridCols), y: Int.random(in: 0..<gridRows))
         
         // Ensure food does not spawn inside the snake or on top of obstacles
-        while snake.contains(newFood) || obstacles.contains(newFood) {
+        var attempts = 0
+        while (snake.contains(newFood) || obstacles.contains(newFood)) && attempts < 500 {
             newFood = Point(x: Int.random(in: 0..<gridCols), y: Int.random(in: 0..<gridRows))
+            attempts += 1
+        }
+        
+        if attempts >= 500 {
+            endGame()
+            return
         }
         
         food = newFood
@@ -367,13 +410,8 @@ class GameEngine: ObservableObject {
             windows.forEach { $0.animator().alphaValue = 0 }
             foodWindow?.animator().alphaValue = 0
             obstacleWindows.forEach { $0.animator().alphaValue = 0 }
-        } completionHandler: {
-            self.windows.forEach { $0.close() }
-            self.windows.removeAll()
-            self.foodWindow?.close()
-            self.foodWindow = nil
-            self.obstacleWindows.forEach { $0.close() }
-            self.obstacleWindows.removeAll()
+        } completionHandler: { [weak self] in
+            self?.cleanupGameWindows()
         }
         
         saveScore()
@@ -451,6 +489,8 @@ class GameEngine: ObservableObject {
         UserDefaults.standard.set(enableObstacles, forKey: "enableObstacles")
         UserDefaults.standard.set(soundVolume, forKey: "soundVolume")
         UserDefaults.standard.set(isMuted, forKey: "isMuted")
+        UserDefaults.standard.set(speedInterval, forKey: "speedInterval")
+        UserDefaults.standard.set(selectedThemeIndex, forKey: "selectedThemeIndex")
     }
     
     private func loadSettings() {
@@ -458,6 +498,16 @@ class GameEngine: ObservableObject {
         enableObstacles = UserDefaults.standard.object(forKey: "enableObstacles") as? Bool ?? false
         soundVolume = UserDefaults.standard.object(forKey: "soundVolume") as? Double ?? 0.5
         isMuted = UserDefaults.standard.object(forKey: "isMuted") as? Bool ?? false
+        
+        speedInterval = UserDefaults.standard.object(forKey: "speedInterval") as? TimeInterval ?? 0.1
+        let loadedThemeIndex = UserDefaults.standard.integer(forKey: "selectedThemeIndex")
+        
+        let themeCount = allThemes.count
+        if loadedThemeIndex >= 0 && loadedThemeIndex < themeCount {
+            selectedThemeIndex = loadedThemeIndex
+        } else {
+            selectedThemeIndex = 1
+        }
         
         // Sync to AudioManager
         AudioManager.shared.volume = soundVolume
